@@ -1,0 +1,170 @@
+Python 基础语法讲解
+
+1. 变量和数据类型
+Python 是一种动态类型语言，不需要显式声明变量类型。
+
+# 整数
+age = 25
+
+# 浮点数
+height = 1.75
+
+# 字符串
+name = "张三"
+
+# 布尔值
+is_student = True
+
+# 列表
+fruits = ["苹果", "香蕉", "橙子"]
+
+# 字典
+person = {"name": "李四", "age": 30}
+
+# 元组
+coordinates = (10, 20)
+
+# 集合
+unique_numbers = {1, 2, 3, 4, 5}
+
+
+2. 控制流语句
+Python 使用缩进来表示代码块，这是其语法的重要特征。
+
+# if-elif-else 条件判断
+score = 85
+if score >= 90:
+    print("优秀")
+elif score >= 60:
+    print("及格")
+else:
+    print("不及格")
+
+# for 循环
+for i in range(5):
+    print(f"数字: {i}")
+
+# while 循环
+count = 0
+while count < 3:
+    print(f"计数: {count}")
+    count += 1
+
+
+3. 函数定义
+使用 def 关键字定义函数，可以设置默认参数和可变参数。
+
+def greet(name, greeting="你好"):
+    """简单的问候函数"""
+    return f"{greeting}, {name}!"
+
+# 调用函数
+message = greet("王五")
+print(message)
+
+# 带返回值的函数
+def add(a, b):
+    return a + b
+
+result = add(10, 20)
+print(f"结果: {result}")
+
+
+4. 类和对象
+Python 支持面向对象编程，使用 class 关键字定义类。
+
+class Student:
+    def __init__(self, name, age):
+        self.name = name
+        self.age = age
+    
+    def introduce(self):
+        return f"我叫{self.name}，今年{self.age}岁"
+
+# 创建对象
+student = Student("赵六", 20)
+print(student.introduce())
+
+
+5. 异常处理
+使用 try-except 块来处理运行时错误。
+
+try:
+    result = 10 / 0
+except ZeroDivisionError:
+    print("除数不能为零")
+except Exception as e:
+    print(f"发生错误: {e}")
+finally:
+    print("无论是否出错都会执行")
+
+
+6. 文件操作
+Python 提供了简洁的文件读写方式。
+
+# 写入文件
+with open("test.txt", "w", encoding="utf-8") as f:
+    f.write("Hello, World!")
+
+# 读取文件
+with open("test.txt", "r", encoding="utf-8") as f:
+    content = f.read()
+    print(content)
+
+
+7. 列表推导式
+列表推导式是创建列表的简洁方式。
+
+# 基本用法
+squares = [x**2 for x in range(10)]
+print(f"平方数: {squares}")
+
+# 带条件的列表推导式
+even_squares = [x**2 for x in range(10) if x % 2 == 0]
+print(f"偶数的平方: {even_squares}")
+
+
+8. 模块导入
+Python 使用 import 语句导入模块。
+
+import math
+print(f"圆周率: {math.pi}")
+
+from datetime import datetime
+now = datetime.now()
+print(f"当前时间: {now}")
+
+
+9. Lambda 表达式
+Lambda 是匿名函数的简洁写法。
+
+multiply = lambda x, y: x * y
+print(f"乘法结果: {multiply(5, 6)}")
+
+# 与 map、filter 结合使用
+numbers = [1, 2, 3, 4, 5]
+doubled = list(map(lambda x: x * 2, numbers))
+print(f"翻倍: {doubled}")
+
+
+10. 装饰器
+装饰器用于在不修改原函数代码的情况下扩展功能。
+
+def my_decorator(func):
+    def wrapper():
+        print("函数执行前")
+        func()
+        print("函数执行后")
+    return wrapper
+
+@my_decorator
+def say_hello():
+    print("Hello!")
+
+say_hello()
+
+
+总结：
+Python 以其简洁优雅的语法著称，适合初学者学习编程。
+以上涵盖了 Python 的核心语法要素，掌握这些基础知识后，
+可以进一步学习更高级的特性如生成器、上下文管理器、异步编程等。

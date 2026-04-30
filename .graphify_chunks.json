@@ -1,0 +1,11 @@
+[
+  [
+    "AGENTS.md",
+    "README.md",
+    "demo\\data\\knowledge_base.txt",
+    "demo\\data\\sample.txt",
+    "demo\\data\\sample.pdf",
+    "docs\\production_upgrade_plan.md",
+    "rag\\md5\\knowledge_md5.txt"
+  ]
+]

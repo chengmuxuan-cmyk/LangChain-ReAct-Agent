@@ -1,0 +1,6 @@
+{
+  "name": "张三",
+  "age": 11,
+  "hobby": ["football", "basketball"],
+  "city": "Beijing"
+}
