@@ -1,0 +1,10 @@
+# 提示词模板路径配置
+
+# 主提示词文件路径
+main_prompt_path: prompts/main_prompt.txt
+
+# RAG 总结提示词文件路径
+rag_summarize_prompt_path: prompts/rag_summarize.txt
+
+# 报告生成提示词文件路径
+report_prompt_path: prompts/report_prompt.txt

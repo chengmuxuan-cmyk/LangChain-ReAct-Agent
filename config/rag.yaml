@@ -1,0 +1,8 @@
+# RAG 模型相关配置
+
+# ========== 模型配置 ==========
+# LLM 聊天模型名称
+chat_model_name: deepseek-chat
+
+# 文本嵌入模型名称
+embedding_model_name: text-embedding-v4

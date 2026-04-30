@@ -5,10 +5,17 @@ build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
+.ruff_cache/
 
 # Virtual environments
 .venv
 .env
+
+# Frontend-generated files
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
 
 # Runtime data
 demo/chroma_db/
@@ -16,3 +23,13 @@ demo/history/
 rag/chroma_db/
 rag/history/
 rag/md5/
+logs/
+storage/app_settings/
+storage/chroma_db/
+storage/history/
+storage/knowledge_manifest.json
+
+# Generated analysis artifacts
+graphify-out/
+.graphify_chunks.json
+.graphify_python

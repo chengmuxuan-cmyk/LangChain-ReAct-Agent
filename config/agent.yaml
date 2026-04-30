@@ -1,0 +1,8 @@
+# Agent 业务配置
+
+# ========== 模型配置 ==========
+# Agent 使用的聊天模型名称
+chat_model_name: qwen3-max
+
+# Agent 使用的文本嵌入模型名称
+embedding_model_name: text-embedding-v4

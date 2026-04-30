@@ -1,9 +1,9 @@
-"""
-Application settings routes.
-"""
+"""Application settings routes."""
 from fastapi import APIRouter, HTTPException
+
 from api.schemas import AppSettingsResponse, AppSettingsUpdateRequest
-from rag.app_settings import read_settings, save_settings
+from api.services.app_settings import read_settings, save_settings
+
 
 router = APIRouter(prefix="/settings", tags=["settings"], responses={404: {"description": "Not found"}})
 
