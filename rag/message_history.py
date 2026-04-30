@@ -146,6 +146,26 @@ def get_session_history(session_id: str) -> FileChatMessageHistory:
     return FileChatMessageHistory(session_id)
 
 
+def _session_title_from_messages(messages: list) -> str | None:
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+
+        message_type = message.get("type") or message.get("role")
+        data = message.get("data") if isinstance(message.get("data"), dict) else {}
+        content = data.get("content") or message.get("content")
+
+        if message_type not in {"human", "user"} or not isinstance(content, str):
+            continue
+
+        title = " ".join(content.split())
+        if not title:
+            continue
+        return title if len(title) <= 28 else f"{title[:28]}..."
+
+    return None
+
+
 def list_sessions(storage_path: str = None) -> list[dict]:
     """
     列出所有会话
@@ -178,10 +198,12 @@ def list_sessions(storage_path: str = None) -> list[dict]:
             with open(entry.path, "r", encoding="utf-8") as file:
                 messages = json.load(file)
             message_count = len(messages) if isinstance(messages, list) else 0
+            title = _session_title_from_messages(messages) if isinstance(messages, list) else None
             
             rows.append(
                 {
                     "session_id": entry.name,
+                    "title": title,
                     "message_count": message_count,
                     "updated_at": datetime.fromtimestamp(stat.st_mtime).isoformat(),
                 }

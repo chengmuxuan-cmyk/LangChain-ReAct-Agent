@@ -101,42 +101,273 @@ def test_network_connectivity():
             else:
                 print(f"   ⚠️  非 200 状态码，可能存在问题")
                 
-        except requests.exceptions.Timeout as e:
-            print(f"\n❌ 连接超时")
-            print(f"   错误类型: {type(e).__name__}")
-            print(f"   错误信息: {str(e)[:200]}")
+        except requests.exceptions.DNSLookupError as e:
+            print(f"\n❌ DNS 解析失败")
+            print(f"   错误: {e}")
             print(f"   💡 可能原因:")
-            print(f"      - 网络速度过慢或服务器响应缓慢")
-            print(f"      - SSL 握手超时（可能需要代理）")
-            print(f"      - 被防火墙拦截")
-            print(f"      - 对于 chatgpt.com：在中国大陆需要科学上网")
+            print(f"      - DNS 服务器配置问题")
+            print(f"      - 域名不存在或被污染")
+            print(f"      - 网络连接完全中断")
             
         except requests.exceptions.ConnectionError as e:
-            error_str = str(e).lower()
             print(f"\n❌ 连接失败")
-            print(f"   错误类型: {type(e).__name__}")
+            print(f"   错误: {str(e)[:200]}")
+            print(f"   💡 可能原因:")
+            print(f"      - 目标服务器无法访问")
+            print(f"      - 防火墙/代理阻止连接")
+            print(f"      - 需要科学上网（针对 chatgpt.com）")
             
-            # 根据错误信息判断具体原因
-            if 'dns' in error_str or 'name resolution' in error_str:
-                print(f"   具体问题: DNS 解析失败")
-                print(f"   💡 可能原因:")
-                print(f"      - DNS 服务器配置问题")
-                print(f"      - 域名不存在或被污染")
-                print(f"      - 网络连接完全中断")
-            elif 'proxy' in error_str or 'tunnel' in error_str:
-                print(f"   具体问题: 代理连接失败")
-                print(f"   💡 可能原因:")
-                print(f"      - 代理服务器未启动或配置错误")
-                print(f"      - 代理认证失败")
-                print(f"      - 代理服务器无法访问目标网站")
-            else:
-                print(f"   错误信息: {str(e)[:200]}")
-                print(f"   💡 可能原因:")
-                print(f"      - 目标服务器无法访问")
-                print(f"      - 防火墙/代理阻止连接")
-                print(f"      - 需要科学上网（针对 chatgpt.com）")
+        except requests.exceptions.Timeout as e:
+            print(f"\n❌ 连接超时")
+            print(f"   错误: {e}")
+            print(f"   💡 可能原因:")
+            print(f"      - 网络速度过慢")
+            print(f"      - 服务器响应缓慢")
+            print(f"      - 被防火墙拦截")
             
         except Exception as e:
             print(f"\n❌ 未知错误")
-            print(f"   错误类型: {type(e).__name__}")
-            print(f"   错误信息: {str(e)[:200]}")
+            print(f"   错误: {e}")
+
+
+def test_official_openai_api(api_key: str):
+    """
+    专门测试官方 OpenAI API (https://api.openai.com/v1) 的连通性
+    
+    Args:
+        api_key: OpenAI API Key
+    """
+    print("\n" + "=" * 60)
+    print("🔍 测试官方 OpenAI API (https://api.openai.com/v1)")
+    print("=" * 60)
+    
+    official_base_url = "https://api.openai.com/v1"
+    official_model = "gpt-3.5-turbo"
+    
+    print(f"API URL: {official_base_url}")
+    print(f"Model: {official_model}")
+    print("-" * 60)
+    
+    try:
+        print("🔧 正在初始化模型...")
+        model = init_chat_model(
+            model=official_model,
+            model_provider="openai",
+            base_url=official_base_url,
+            api_key=api_key
+        )
+        print("✅ 模型初始化成功！")
+        
+        print("\n🧪 正在发送测试请求...")
+        test_message = "Hello! Please respond with 'OK' if you can receive this message."
+        response = model.invoke(test_message)
+        
+        print("\n" + "=" * 60)
+        print("✅ 官方 OpenAI API 连接成功！")
+        print("=" * 60)
+        print(f"测试消息: {test_message}")
+        print(f"AI 回复: {response.content}")
+        print("=" * 60)
+        
+        return True
+        
+    except Exception as e:
+        print(f"\n❌ 官方 OpenAI API 连接失败！")
+        print(f"错误信息: {e}")
+        print("\n💡 可能的原因：")
+        print("  1. API Key 无效或已过期")
+        print("  2. 网络连接问题（可能需要科学上网）")
+        print("  3. OpenAI 账户余额不足")
+        print("  4. API Key 权限不足")
+        print("  5. 地区限制（中国大陆无法直接访问）")
+        return False
+
+
+def test_custom_openai_api(api_key: str, base_url: str, model_name: str):
+    """
+    测试自定义 OpenAI 兼容 API
+    
+    Args:
+        api_key: API Key
+        base_url: API 基础 URL
+        model_name: 模型名称
+    """
+    print("\n" + "=" * 60)
+    print(f"🔍 测试自定义 OpenAI 兼容 API")
+    print("=" * 60)
+    
+    print(f"API URL: {base_url}")
+    print(f"Model: {model_name}")
+    print("-" * 60)
+    
+    try:
+        print("🔧 正在初始化模型...")
+        model = init_chat_model(
+            model=model_name,
+            model_provider="openai",
+            base_url=base_url,
+            api_key=api_key
+        )
+        print("✅ 模型初始化成功！")
+        
+        print("\n🧪 正在发送测试请求...")
+        test_message = "你好，请用一句话介绍你自己。"
+        response = model.invoke(test_message)
+        
+        print("\n" + "=" * 60)
+        print("✅ 自定义 API 连接成功！")
+        print("=" * 60)
+        print(f"测试消息: {test_message}")
+        print(f"AI 回复: {response.content}")
+        print("=" * 60)
+        
+        return True
+        
+    except Exception as e:
+        print(f"\n❌ 自定义 API 连接失败！")
+        print(f"错误信息: {e}")
+        print("\n💡 可能的原因：")
+        print("  1. API Key 不正确")
+        print("  2. Base URL 地址错误或不可访问")
+        print("  3. 模型名称不支持")
+        print("  4. 服务提供商账户异常")
+        return False
+
+
+# ==================== 主程序 ====================
+if __name__ == "__main__":
+    # 加载环境变量
+    load_dotenv()
+    
+    # 从环境变量读取配置
+    api_key = os.getenv("OPENAI_API_KEY")
+    custom_base_url = os.getenv("OPENAI_BASE_URL", "")
+    custom_model = os.getenv("OPENAI_MODEL", "gpt-3.5-turbo")
+    
+    # 检查必要的配置
+    if not api_key:
+        raise ValueError(
+            "❌ 未找到 OPENAI_API_KEY 环境变量！\n"
+            "请在项目根目录创建 .env 文件，并添加：\n"
+            "OPENAI_API_KEY=your_api_key_here"
+        )
+    
+    print("=" * 60)
+    print("📋 当前配置信息")
+    print("=" * 60)
+    print(f"API Key: {api_key[:8]}...{api_key[-4:]}")
+    print(f"自定义 Base URL: {custom_base_url if custom_base_url else '(未设置)'}")
+    print(f"自定义 Model: {custom_model}")
+    print("=" * 60)
+    
+    # 循环测试模式
+    while True:
+        print("\n" + "=" * 60)
+        print("请选择测试模式：")
+        print("=" * 60)
+        print("0. 仅测试网络连通性（推荐先执行）")
+        print("1. 仅测试官方 OpenAI API (https://api.openai.com/v1)")
+        print("2. 仅测试自定义 API")
+        print("3. 两者都测试")
+        print("4. 完整诊断（网络 + API）")
+        print("q. 退出程序")
+        
+        choice = input("\n请输入选项 (0/1/2/3/4/q，默认4): ").strip().lower() or "4"
+        
+        # 退出条件00
+        if choice == 'q' or choice == 'quit' or choice == 'exit':
+            print("\n👋 感谢使用，再见！")
+            break
+        
+        print("\n" + "=" * 60)
+        
+        if choice == "0":
+            # 仅测试网络连通性
+            test_network_connectivity()
+            
+        elif choice == "1":
+            # 仅测试官方 API
+            test_official_openai_api(api_key)
+            
+        elif choice == "2":
+            # 仅测试自定义 API
+            if not custom_base_url:
+                print("\n⚠️  警告：未设置 OPENAI_BASE_URL 环境变量")
+                custom_base_url = input("请手动输入 Base URL: ").strip()
+            if not custom_model:
+                custom_model = input("请手动输入 Model 名称 (默认 gpt-3.5-turbo): ").strip() or "gpt-3.5-turbo"
+            
+            test_custom_openai_api(api_key, custom_base_url, custom_model)
+            
+        elif choice == "3":
+            # 两者都测试
+            print("开始全面测试...")
+            print("=" * 60)
+            
+            # 测试官方 API
+            official_success = test_official_openai_api(api_key)
+            
+            # 测试自定义 API
+            if custom_base_url:
+                custom_success = test_custom_openai_api(api_key, custom_base_url, custom_model)
+            else:
+                print("\n⚠️  跳过自定义 API 测试（未配置 OPENAI_BASE_URL）")
+                custom_success = False
+            
+            # 总结
+            print("\n\n" + "=" * 60)
+            print("📊 测试结果总结")
+            print("=" * 60)
+            print(f"官方 OpenAI API: {'✅ 成功' if official_success else '❌ 失败'}")
+            print(f"自定义 API: {'✅ 成功' if custom_success else '❌ 失败'}")
+            print("=" * 60)
+            
+            if not official_success and not custom_success:
+                print("\n⚠️  所有测试均失败，请检查：")
+                print("  - API Key 是否正确")
+                print("  - 网络连接是否正常")
+                print("  - 是否需要代理/科学上网")
+                
+        elif choice == "4":
+            # 完整诊断：先测试网络，再测试 API
+            print("🔍 开始完整诊断流程")
+            print("=" * 60)
+            
+            # 第一步：网络连通性测试
+            print("\n【第一步】网络连通性测试")
+            test_network_connectivity()
+            
+            # 第二步：API 测试
+            print("\n\n【第二步】API 连接测试")
+            print("-" * 60)
+            
+            official_success = test_official_openai_api(api_key)
+            
+            if custom_base_url:
+                custom_success = test_custom_openai_api(api_key, custom_base_url, custom_model)
+            else:
+                print("\n⚠️  跳过自定义 API 测试（未配置 OPENAI_BASE_URL）")
+                custom_success = False
+            
+            # 最终总结
+            print("\n\n" + "=" * 60)
+            print("📊 完整诊断结果")
+            print("=" * 60)
+            print(f"网络连通性: 已测试（见上方详细结果）")
+            print(f"官方 OpenAI API: {'✅ 成功' if official_success else '❌ 失败'}")
+            print(f"自定义 API: {'✅ 成功' if custom_success else '❌ 失败'}")
+            print("=" * 60)
+            
+            # 给出建议
+            print("\n💡 诊断建议：")
+            if not official_success:
+                print("  - 如果谷歌官网能访问但 OpenAI API 失败 → 需要科学上网")
+                print("  - 如果所有网站都无法访问 → 检查网络连接")
+                print("  - 如果 ChatGPT 官网能访问但 API 失败 → 检查 API Key 或账户状态")
+        
+        else:
+            print("\n⚠️  无效选项，请重新输入！")
+        
+        # 提示用户可以继续测试
+        print("\n" + "-" * 60)
+        print("💡 提示：您可以继续选择其他测试模式，或输入 'q' 退出")

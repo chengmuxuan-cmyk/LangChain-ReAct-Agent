@@ -40,6 +40,7 @@ class DocumentUploadResponse(BaseModel):
 
 class SessionInfo(BaseModel):
     session_id: str
+    title: str | None = None
     message_count: int
     updated_at: str
 

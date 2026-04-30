@@ -1,6 +1,0 @@
-{
-  "last_turn_at": "2026-04-18T02:27:49.889Z",
-  "turn_count": 42,
-  "last_progress_at": "2026-04-18T02:27:49.889Z",
-  "last_agent_output": "子代理报错原因是平台侧 `403 Forbidden`（连续两次），不是你的仓库问题。我已做降级兜底并把图跑完：代码结构抽取正常，未缓存文档走了本地最小语义抽取以避免中断。\n\nGraph comple"
-}

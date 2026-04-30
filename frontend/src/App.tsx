@@ -1,4 +1,4 @@
-﻿import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+﻿import { type DragEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -7,12 +7,17 @@ import rehypeHighlight from "rehype-highlight";
 import {
   Bot,
   Database,
+  FileUp,
   FolderOpen,
   Loader2,
   MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Pin,
   Plus,
   RefreshCcw,
   Send,
+  Sparkles,
   Settings2,
   Trash2,
 } from "lucide-react";
@@ -111,14 +116,37 @@ function App() {
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [docBusy, setDocBusy] = useState(false);
+  const [openSessionMenuId, setOpenSessionMenuId] = useState<string | null>(null);
+  const [pinnedSessionIds, setPinnedSessionIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem("rag:pinned-sessions") || "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+  const [sessionTitleOverrides, setSessionTitleOverrides] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem("rag:session-titles") || "{}") as Record<string, string>;
+    } catch {
+      return {};
+    }
+  });
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pendingAssistantBySessionRef = useRef<Record<string, string>>({});
   const flushRafRef = useRef<number | null>(null);
-  const [status, setStatus] = useState("系统已连接");
+  const [status, setStatus] = useState("正在连接后端服务");
 
   const apiBaseUrl = settingsDraft.api_base_url || settings.api_base_url;
   const currentMessages = useMemo(() => messagesBySession[currentSessionId] || [], [messagesBySession, currentSessionId]);
   const isHome = page === "chat" && currentMessages.length === 0;
+  const sortedSessions = useMemo(() => {
+    return [...sessions].sort((left, right) => {
+      const leftPinned = pinnedSessionIds.includes(left.session_id);
+      const rightPinned = pinnedSessionIds.includes(right.session_id);
+      if (leftPinned === rightPinned) return 0;
+      return leftPinned ? -1 : 1;
+    });
+  }, [sessions, pinnedSessionIds]);
 
   useEffect(() => {
     void boot();
@@ -143,6 +171,18 @@ function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("rag:pinned-sessions", JSON.stringify(pinnedSessionIds));
+  }, [pinnedSessionIds]);
+
+  useEffect(() => {
+    window.localStorage.setItem("rag:session-titles", JSON.stringify(sessionTitleOverrides));
+  }, [sessionTitleOverrides]);
+
+  function getSessionTitle(session: SessionInfo): string {
+    return sessionTitleOverrides[session.session_id] || session.title || session.session_id;
+  }
 
   function flushAssistantQueue() {
     flushRafRef.current = null;
@@ -182,11 +222,11 @@ function App() {
       const loaded = await getSettings(DEFAULT_SETTINGS.api_base_url);
       setSettings(loaded);
       setSettingsDraft(loaded);
-      setStatus("配置已加载");
+      setStatus("后端配置已加载");
     } catch {
       setSettings(DEFAULT_SETTINGS);
       setSettingsDraft(DEFAULT_SETTINGS);
-      setStatus("使用默认配置");
+      setStatus(`后端未连接，已使用默认地址 ${DEFAULT_SETTINGS.api_base_url}`);
     }
     await refreshSessions();
   }
@@ -195,7 +235,7 @@ function App() {
     try {
       setSessions(await getSessions(apiBaseUrl));
     } catch (error) {
-      setStatus(`会话加载失败: ${String(error)}`);
+      setStatus(`后端未连接，暂时无法加载会话（${apiBaseUrl}）`);
     }
   }
 
@@ -203,7 +243,7 @@ function App() {
     try {
       setDocuments(await getDocuments(apiBaseUrl));
     } catch (error) {
-      setStatus(`文档加载失败: ${String(error)}`);
+      setStatus(`后端未连接，暂时无法加载文档（${apiBaseUrl}）`);
     }
   }
 
@@ -215,6 +255,58 @@ function App() {
     setInput("");
     setPage("chat");
     setStatus(`已创建会话: ${nextId}`);
+  }
+
+  function togglePinSession(sessionId: string) {
+    setPinnedSessionIds((prev) => (prev.includes(sessionId) ? prev.filter((item) => item !== sessionId) : [sessionId, ...prev]));
+    setOpenSessionMenuId(null);
+  }
+
+  function renameSession(session: SessionInfo) {
+    const nextTitle = window.prompt("重命名会话", getSessionTitle(session));
+    const normalized = nextTitle?.trim();
+    if (!normalized) {
+      setOpenSessionMenuId(null);
+      return;
+    }
+
+    setSessionTitleOverrides((prev) => ({ ...prev, [session.session_id]: normalized }));
+    setOpenSessionMenuId(null);
+    setStatus(`会话已重命名为: ${normalized}`);
+  }
+
+  function requestDeleteSession(session: SessionInfo) {
+    const title = getSessionTitle(session);
+    const confirmed = window.confirm(`确定删除会话「${title}」吗？此操作会删除本地历史记录。`);
+    if (!confirmed) return;
+    void deleteSessionById(session.session_id);
+  }
+
+  async function deleteSessionById(sessionId: string) {
+    try {
+      await deleteSession(apiBaseUrl, sessionId);
+      setMessagesBySession((prev) => {
+        const clone = { ...prev };
+        delete clone[sessionId];
+        if (!clone.session_default) clone.session_default = [];
+        return clone;
+      });
+      if (sessionId === currentSessionId) {
+        setCurrentSessionId("session_default");
+      }
+      setSessionTitleOverrides((prev) => {
+        const clone = { ...prev };
+        delete clone[sessionId];
+        return clone;
+      });
+      setPinnedSessionIds((prev) => prev.filter((item) => item !== sessionId));
+      setOpenSessionMenuId(null);
+      setReferences([]);
+      setStatus(`已删除会话: ${sessionId}`);
+      await refreshSessions();
+    } catch (error) {
+      setStatus(`删除失败: ${String(error)}`);
+    }
   }
 
   async function handleDeleteSession() {
@@ -314,6 +406,12 @@ function App() {
     }
   }
 
+  function handleUploadDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    const file = event.dataTransfer.files?.[0];
+    if (file) setUploadFile(file);
+  }
+
   async function handleRebuildDocuments() {
     try {
       setDocBusy(true);
@@ -344,12 +442,20 @@ function App() {
     <div className="lobe-shell">
       <aside className="lobe-sidebar">
         <div className="lobe-logo">
-          <div className="lobe-logo-icon">
-            <Bot size={18} />
+          <img className="lobe-logo-icon" src="/assets/rag-app-icon.png" alt="" />
+          <div>
+            <h1>RAG</h1>
+            <p>Knowledge Agent</p>
+          </div>
+        </div>
+
+        <div className="lobe-side-card">
+          <div className="lobe-side-card-icon">
+            <Sparkles size={16} />
           </div>
           <div>
-            <h1>LobeRAG</h1>
-            <p>Chat Workspace</p>
+            <strong>RAG 工作台</strong>
+            <span>知识检索与对话流已就绪</span>
           </div>
         </div>
 
@@ -372,33 +478,80 @@ function App() {
 
         <div className="lobe-sidebar-title">会话列表</div>
         <div className="lobe-session-list">
-          {sessions.map((session) => (
-            <button
-              key={session.session_id}
-              className={session.session_id === currentSessionId ? "lobe-session-item active" : "lobe-session-item"}
-              onClick={() => {
-                setCurrentSessionId(session.session_id);
-                setPage("chat");
-              }}
-              title={session.updated_at}
-            >
-              <span>{session.session_id}</span>
-              <small>{session.message_count}</small>
-            </button>
-          ))}
+          {sortedSessions.map((session) => {
+            const sessionTitle = getSessionTitle(session);
+            const isPinned = pinnedSessionIds.includes(session.session_id);
+            return (
+              <div
+                key={session.session_id}
+                className={session.session_id === currentSessionId ? "lobe-session-row active" : "lobe-session-row"}
+              >
+                <button
+                  className="lobe-session-item"
+                  onClick={() => {
+                    setCurrentSessionId(session.session_id);
+                    setPage("chat");
+                    setOpenSessionMenuId(null);
+                  }}
+                  title={sessionTitle}
+                >
+                  <span>{sessionTitle}</span>
+                  <small>{session.message_count}</small>
+                </button>
+                <button
+                  className="lobe-session-more"
+                  aria-label="会话操作"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setOpenSessionMenuId((prev) => (prev === session.session_id ? null : session.session_id));
+                  }}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {openSessionMenuId === session.session_id && (
+                  <div className="lobe-session-menu">
+                    <button onClick={() => togglePinSession(session.session_id)}>
+                      <Pin size={14} />
+                      {isPinned ? "取消置顶" : "置顶"}
+                    </button>
+                    <button onClick={() => renameSession(session)}>
+                      <Pencil size={14} />
+                      重命名
+                    </button>
+                    <button className="danger" onClick={() => requestDeleteSession(session)}>
+                      <Trash2 size={14} />
+                      删除
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
-        <button className="lobe-btn lobe-btn-ghost danger" onClick={handleDeleteSession}>
+        <button className="lobe-btn lobe-btn-ghost danger lobe-current-delete" onClick={handleDeleteSession}>
           <Trash2 size={15} />
           删除当前会话
         </button>
 
-        <div className="lobe-status">{status}</div>
+        <div className="lobe-status">
+          <div className="lobe-status-icon">
+            <Sparkles size={15} />
+          </div>
+          <div>
+            <strong>RAG 工作台</strong>
+            <span>{status}</span>
+          </div>
+        </div>
       </aside>
 
       <main className="lobe-main">
         <header className="lobe-topbar">
           <div>
+            <span className="lobe-kicker">
+              <Bot size={14} />
+              LangChain ReAct Agent
+            </span>
             <h2>{PAGE_LABELS[page]}</h2>
             <p>{apiBaseUrl}</p>
           </div>
@@ -413,8 +566,22 @@ function App() {
             <div className="lobe-chat-scroller" ref={scrollerRef}>
               {isHome ? (
                 <div className="lobe-welcome">
-                  <h3>你今天想完成什么？</h3>
-                  <p>聊天框固定、Markdown 增强（LaTeX / Mermaid / 代码高亮）已接入。</p>
+                  <div className="lobe-welcome-mark">
+                    <img src="/assets/rag-app-icon.png" alt="" />
+                  </div>
+                  <span className="lobe-kicker">
+                    <Database size={14} />
+                    Knowledge Ready
+                  </span>
+                  <h3>把资料变成可对话的知识现场</h3>
+                  <p>上传文档、追问细节、查看来源，让答案和你的知识库保持同频。</p>
+                  <div className="lobe-prompt-grid">
+                    {["总结最近上传的文档", "找出资料里的关键结论", "生成一份实现方案"].map((prompt) => (
+                      <button key={prompt} onClick={() => setInput(prompt)}>
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="lobe-messages">
@@ -484,24 +651,56 @@ function App() {
 
         {page === "documents" && (
           <section className="lobe-panel-stack">
-            <section className="lobe-panel">
-              <h3>知识库管理</h3>
-              <div className="lobe-toolbar">
-                <input type="file" accept=".txt,.md" onChange={(event) => setUploadFile(event.target.files?.[0] || null)} />
-                <button className="lobe-btn lobe-btn-primary" disabled={!uploadFile || docBusy} onClick={handleUploadDocument}>
-                  上传
-                </button>
-                <button className="lobe-btn lobe-btn-ghost" disabled={docBusy} onClick={handleRebuildDocuments}>
-                  重建索引
-                </button>
+            <section className="lobe-panel lobe-upload-panel">
+              <div className="lobe-panel-heading">
+                <div>
+                  <h3>知识库管理</h3>
+                  <p>上传 Markdown 或文本资料，然后重建索引即可用于对话。</p>
+                </div>
                 <button className="lobe-btn lobe-btn-ghost" disabled={docBusy} onClick={() => void refreshDocuments()}>
                   刷新
                 </button>
               </div>
+              <div className="lobe-upload-row">
+                <label
+                  className={uploadFile ? "lobe-upload-drop has-file" : "lobe-upload-drop"}
+                  htmlFor="document-upload"
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={handleUploadDrop}
+                >
+                  <input
+                    id="document-upload"
+                    className="lobe-file-input"
+                    type="file"
+                    accept=".txt,.md"
+                    onChange={(event) => setUploadFile(event.target.files?.[0] || null)}
+                  />
+                  <span className="lobe-upload-icon">
+                    <FileUp size={22} />
+                  </span>
+                  <span className="lobe-upload-copy">
+                    <strong>{uploadFile ? uploadFile.name : "点击选择文件，或拖入这里"}</strong>
+                    <small>{uploadFile ? "文件已就绪，点击右侧上传后写入知识库" : "支持 .txt / .md，适合项目说明、笔记、需求文档"}</small>
+                  </span>
+                </label>
+                <div className="lobe-upload-actions">
+                  <button className="lobe-btn lobe-btn-primary" disabled={!uploadFile || docBusy} onClick={handleUploadDocument}>
+                    {docBusy ? "处理中" : "上传到知识库"}
+                  </button>
+                  <button className="lobe-btn lobe-btn-ghost" disabled={docBusy} onClick={handleRebuildDocuments}>
+                    重建索引
+                  </button>
+                </div>
+              </div>
             </section>
 
             <section className="lobe-panel">
-              <h3>文档列表</h3>
+              <div className="lobe-panel-heading compact">
+                <div>
+                  <h3>文档列表</h3>
+                  <p>当前已收录的知识文件和分片情况。</p>
+                </div>
+              </div>
               <div className="lobe-doc-table head">
                 <span>文件</span>
                 <span>分片</span>
@@ -520,7 +719,13 @@ function App() {
                     </button>
                   </div>
                 ))}
-                {documents.length === 0 && <p className="lobe-empty">暂无文档，请先上传。</p>}
+                {documents.length === 0 && (
+                  <div className="lobe-empty-state">
+                    <Database size={24} />
+                    <strong>还没有可检索的文档</strong>
+                    <span>先上传一份 .txt 或 .md 文件，系统会将它分片并加入向量知识库。</span>
+                  </div>
+                )}
               </div>
             </section>
           </section>

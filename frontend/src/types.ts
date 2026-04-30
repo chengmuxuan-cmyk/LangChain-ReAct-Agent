@@ -9,6 +9,7 @@ export type AppSettings = {
 
 export type SessionInfo = {
   session_id: string;
+  title?: string | null;
   message_count: number;
   updated_at: string;
 };
