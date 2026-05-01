@@ -194,8 +194,11 @@ textarea:focus {
 
 .lobe-session-list {
   min-height: 0;
+  min-width: 0;
+  width: 100%;
   max-height: 40vh;
   overflow: visible;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   grid-auto-rows: min-content;
   align-content: start;
@@ -206,6 +209,9 @@ textarea:focus {
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid transparent;
   border-radius: 8px;
   min-height: 40px;
@@ -228,10 +234,12 @@ textarea:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex: 1;
+  flex: 1 1 0;
   gap: 8px;
+  width: 100%;
   min-width: 0;
   min-height: 38px;
+  overflow: hidden;
   border: 0;
   border-radius: 8px;
   padding: 8px 8px 8px 10px;
@@ -249,6 +257,7 @@ textarea:focus {
 }
 
 .lobe-session-item small {
+  flex: 0 0 auto;
   min-width: 26px;
   border-radius: 999px;
   background: rgba(34, 121, 216, 0.08);
@@ -259,6 +268,7 @@ textarea:focus {
 }
 
 .lobe-session-more {
+  flex: 0 0 30px;
   width: 30px;
   height: 30px;
   margin-right: 4px;
