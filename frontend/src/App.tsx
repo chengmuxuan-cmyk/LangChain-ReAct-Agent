@@ -28,6 +28,7 @@ import {
   DEFAULT_SETTINGS,
   deleteSession,
   getDocuments,
+  getSessionMessages,
   getSessions,
   getSettings,
   rebuildDocuments,
@@ -49,25 +50,6 @@ const PAGE_ICONS = {
   documents: FolderOpen,
   settings: Settings2,
 } as const;
-
-function mergeStreamText(current: string, incoming: string): string {
-  if (!incoming) return current;
-  if (!current) return incoming;
-
-  // Full-content frame: replace current content directly.
-  if (incoming.startsWith(current)) return incoming;
-  // Replayed/duplicate frame.
-  if (current.startsWith(incoming) || current.endsWith(incoming)) return current;
-
-  // Delta frame with overlap on boundary.
-  const maxOverlap = Math.min(current.length, incoming.length);
-  for (let size = maxOverlap; size > 0; size -= 1) {
-    if (current.slice(-size) === incoming.slice(0, size)) {
-      return current + incoming.slice(size);
-    }
-  }
-  return current + incoming;
-}
 
 function normalizeStreamChunk(text: string): string {
   return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -112,10 +94,10 @@ function App() {
   });
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [references, setReferences] = useState<ReferenceItem[]>([]);
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [docBusy, setDocBusy] = useState(false);
+  const [deletingDocumentName, setDeletingDocumentName] = useState<string | null>(null);
   const [openSessionMenuId, setOpenSessionMenuId] = useState<string | null>(null);
   const [pinnedSessionIds, setPinnedSessionIds] = useState<string[]>(() => {
     try {
@@ -133,8 +115,11 @@ function App() {
   });
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pendingAssistantBySessionRef = useRef<Record<string, string>>({});
-  const flushRafRef = useRef<number | null>(null);
+  const pendingReferencesRef = useRef<ReferenceItem[]>([]);
+  const typingTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [status, setStatus] = useState("正在连接后端服务");
+  const [toast, setToast] = useState("");
 
   const apiBaseUrl = settingsDraft.api_base_url || settings.api_base_url;
   const currentMessages = useMemo(() => messagesBySession[currentSessionId] || [], [messagesBySession, currentSessionId]);
@@ -162,12 +147,15 @@ function App() {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     scroller.scrollTop = scroller.scrollHeight;
-  }, [page, currentMessages, sending, references]);
+  }, [page, currentMessages, sending]);
 
   useEffect(() => {
     return () => {
-      if (flushRafRef.current !== null) {
-        window.cancelAnimationFrame(flushRafRef.current);
+      if (typingTimerRef.current !== null) {
+        window.clearTimeout(typingTimerRef.current);
+      }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
       }
     };
   }, []);
@@ -184,37 +172,87 @@ function App() {
     return sessionTitleOverrides[session.session_id] || session.title || session.session_id;
   }
 
-  function flushAssistantQueue() {
-    flushRafRef.current = null;
-    const pendingMap = pendingAssistantBySessionRef.current;
-    if (!Object.keys(pendingMap).length) return;
+  function notifyStatus(message: string) {
+    setStatus(message);
+    setToast(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => setToast(""), 3200);
+  }
+
+  function appendAssistantText(sessionId: string, text: string) {
+    setMessagesBySession((prev) => {
+      const rows = [...(prev[sessionId] || [])];
+      const last = rows[rows.length - 1];
+      if (!last || last.role !== "assistant") return prev;
+
+      rows[rows.length - 1] = {
+        ...last,
+        content: last.content + text,
+      };
+      return { ...prev, [sessionId]: rows };
+    });
+  }
+
+  function attachAssistantReferences(sessionId: string, references: ReferenceItem[]) {
+    if (!references.length) return;
 
     setMessagesBySession((prev) => {
-      const next = { ...prev };
-      for (const [sessionId, queued] of Object.entries(pendingMap)) {
-        if (!queued) continue;
-        const rows = [...(next[sessionId] || [])];
-        const last = rows[rows.length - 1];
-        if (last && last.role === "assistant") {
-          last.content = mergeStreamText(last.content, queued);
-          next[sessionId] = rows;
-        }
+      const rows = [...(prev[sessionId] || [])];
+      for (let index = rows.length - 1; index >= 0; index -= 1) {
+        if (rows[index].role !== "assistant") continue;
+        rows[index] = { ...rows[index], references };
+        return { ...prev, [sessionId]: rows };
       }
-      return next;
+      return prev;
     });
+  }
 
-    pendingAssistantBySessionRef.current = {};
+  function pumpAssistantQueue() {
+    typingTimerRef.current = null;
+    const pendingMap = pendingAssistantBySessionRef.current;
+    let hasMore = false;
+
+    for (const [sessionId, queued] of Object.entries(pendingMap)) {
+      if (!queued) continue;
+      const sliceSize = Math.min(2, queued.length);
+      const visibleChunk = queued.slice(0, sliceSize);
+      pendingMap[sessionId] = queued.slice(sliceSize);
+      appendAssistantText(sessionId, visibleChunk);
+      if (pendingMap[sessionId]) {
+        hasMore = true;
+      }
+    }
+
+    if (hasMore) {
+      typingTimerRef.current = window.setTimeout(pumpAssistantQueue, 32);
+    }
   }
 
   function queueAssistantChunk(sessionId: string, incoming: string) {
     const chunk = normalizeStreamChunk(incoming);
     if (!chunk) return;
     const pendingMap = pendingAssistantBySessionRef.current;
-    pendingMap[sessionId] = mergeStreamText(pendingMap[sessionId] || "", chunk);
+    pendingMap[sessionId] = (pendingMap[sessionId] || "") + chunk;
 
-    if (flushRafRef.current === null) {
-      flushRafRef.current = window.requestAnimationFrame(flushAssistantQueue);
+    if (typingTimerRef.current === null) {
+      typingTimerRef.current = window.setTimeout(pumpAssistantQueue, 0);
     }
+  }
+
+  function waitForAssistantQueueToDrain(): Promise<void> {
+    return new Promise((resolve) => {
+      const check = () => {
+        const hasPendingText = Object.values(pendingAssistantBySessionRef.current).some(Boolean);
+        if (!hasPendingText && typingTimerRef.current === null) {
+          resolve();
+          return;
+        }
+        window.setTimeout(check, 40);
+      };
+      check();
+    });
   }
 
   async function boot() {
@@ -247,11 +285,26 @@ function App() {
     }
   }
 
+  async function selectSession(sessionId: string) {
+    setCurrentSessionId(sessionId);
+    setPage("chat");
+    setOpenSessionMenuId(null);
+
+    try {
+      const history = await getSessionMessages(apiBaseUrl, sessionId);
+      setMessagesBySession((prev) => ({ ...prev, [sessionId]: history }));
+      setStatus(history.length ? `已加载会话历史: ${sessionId}` : `会话暂无历史: ${sessionId}`);
+    } catch (error) {
+      setMessagesBySession((prev) => ({ ...prev, [sessionId]: prev[sessionId] || [] }));
+      setStatus(`会话历史加载失败: ${String(error)}`);
+    }
+  }
+
   function createSession() {
     const nextId = `session_${Date.now()}`;
+    pendingReferencesRef.current = [];
     setCurrentSessionId(nextId);
     setMessagesBySession((prev) => ({ ...prev, [nextId]: [] }));
-    setReferences([]);
     setInput("");
     setPage("chat");
     setStatus(`已创建会话: ${nextId}`);
@@ -301,7 +354,6 @@ function App() {
       });
       setPinnedSessionIds((prev) => prev.filter((item) => item !== sessionId));
       setOpenSessionMenuId(null);
-      setReferences([]);
       setStatus(`已删除会话: ${sessionId}`);
       await refreshSessions();
     } catch (error) {
@@ -319,7 +371,6 @@ function App() {
         return clone;
       });
       setCurrentSessionId("session_default");
-      setReferences([]);
       setStatus(`已删除会话: ${currentSessionId}`);
       await refreshSessions();
     } catch (error) {
@@ -342,38 +393,41 @@ function App() {
     const text = input.trim();
     if (!text || sending) return;
 
+    const activeSessionId = currentSessionId;
     setInput("");
     setSending(true);
-    setReferences([]);
+    pendingReferencesRef.current = [];
     setMessagesBySession((prev) => ({
       ...prev,
-      [currentSessionId]: [...(prev[currentSessionId] || []), { role: "user", content: text }],
+      [activeSessionId]: [...(prev[activeSessionId] || []), { role: "user", content: text }],
     }));
     setMessagesBySession((prev) => ({
       ...prev,
-      [currentSessionId]: [...(prev[currentSessionId] || []), { role: "assistant", content: "" }],
+      [activeSessionId]: [...(prev[activeSessionId] || []), { role: "assistant", content: "" }],
     }));
 
     try {
       await streamChat({
         apiBaseUrl,
         message: text,
-        sessionId: currentSessionId,
+        sessionId: activeSessionId,
         scoreThreshold: settingsDraft.default_score_threshold,
         onChunk: (chunk: StreamChunk) => {
           if (chunk.type === "meta") {
-            setReferences(((chunk.metadata?.references || []) as ReferenceItem[]) ?? []);
+            pendingReferencesRef.current = ((chunk.metadata?.references || []) as ReferenceItem[]) ?? [];
             return;
           }
           if (chunk.type === "token") {
-            queueAssistantChunk(currentSessionId, chunk.content ?? "");
+            queueAssistantChunk(activeSessionId, chunk.content ?? "");
           }
         },
       });
-      flushAssistantQueue();
+      await waitForAssistantQueueToDrain();
+      attachAssistantReferences(activeSessionId, pendingReferencesRef.current);
       setStatus("回答完成");
       await refreshSessions();
     } catch (error) {
+      pendingReferencesRef.current = [];
       setStatus(`发送失败: ${String(error)}`);
     } finally {
       setSending(false);
@@ -397,10 +451,10 @@ function App() {
       setDocBusy(true);
       await uploadDocumentFile(apiBaseUrl, uploadFile);
       setUploadFile(null);
-      setStatus(`上传成功: ${uploadFile.name}`);
+      notifyStatus(`上传成功: ${uploadFile.name}`);
       await refreshDocuments();
     } catch (error) {
-      setStatus(`上传失败: ${String(error)}`);
+      notifyStatus(`上传失败: ${String(error)}`);
     } finally {
       setDocBusy(false);
     }
@@ -416,10 +470,10 @@ function App() {
     try {
       setDocBusy(true);
       await rebuildDocuments(apiBaseUrl);
-      setStatus("索引重建完成");
+      notifyStatus("索引重建完成");
       await refreshDocuments();
     } catch (error) {
-      setStatus(`重建失败: ${String(error)}`);
+      notifyStatus(`重建失败: ${String(error)}`);
     } finally {
       setDocBusy(false);
     }
@@ -427,19 +481,20 @@ function App() {
 
   async function handleDeleteDocument(filename: string) {
     try {
-      setDocBusy(true);
+      setDeletingDocumentName(filename);
       await removeDocument(apiBaseUrl, filename);
-      setStatus(`已删除: ${filename}`);
+      notifyStatus(`删除成功: ${filename}`);
       await refreshDocuments();
     } catch (error) {
-      setStatus(`删除失败: ${String(error)}`);
+      notifyStatus(`删除失败: ${String(error)}`);
     } finally {
-      setDocBusy(false);
+      setDeletingDocumentName(null);
     }
   }
 
   return (
     <div className="lobe-shell">
+      {toast && <div className="lobe-toast">{toast}</div>}
       <aside className="lobe-sidebar">
         <div className="lobe-logo">
           <img className="lobe-logo-icon" src="/assets/rag-app-icon.png" alt="" />
@@ -489,9 +544,7 @@ function App() {
                 <button
                   className="lobe-session-item"
                   onClick={() => {
-                    setCurrentSessionId(session.session_id);
-                    setPage("chat");
-                    setOpenSessionMenuId(null);
+                    void selectSession(session.session_id);
                   }}
                   title={sessionTitle}
                 >
@@ -588,7 +641,8 @@ function App() {
                   {currentMessages.map((message, index) => (
                     <div key={index} className={message.role === "user" ? "lobe-message user" : "lobe-message assistant"}>
                       <div className="lobe-avatar">{message.role === "user" ? "U" : "AI"}</div>
-                      <div className="lobe-bubble">
+                      <div className="lobe-message-body">
+                        <div className="lobe-bubble">
                         {message.role === "assistant" ? (
                           message.content.trim() ? (
                             <MessageMarkdown content={message.content} />
@@ -601,10 +655,28 @@ function App() {
                         ) : (
                           message.content
                         )}
+                        </div>
+                        {message.role === "assistant" && settingsDraft.show_references && (message.references?.length || 0) > 0 && (
+                          <section className="lobe-references">
+                            <div className="lobe-ref-title">
+                              <Database size={14} />
+                              参考来源
+                            </div>
+                            {message.references?.map((ref) => (
+                              <article key={`${ref.source}-${ref.rank}`} className="lobe-reference-item">
+                                <header>
+                                  <strong>{ref.rank}</strong>
+                                  <span>{ref.source}</span>
+                                </header>
+                                <p>{ref.chunk_preview}</p>
+                              </article>
+                            ))}
+                          </section>
+                        )}
                       </div>
                     </div>
                   ))}
-                  {settingsDraft.show_references && references.length > 0 && (
+                  {/* Legacy global references renderer removed after references moved onto assistant messages.
                     <section className="lobe-references">
                       <div className="lobe-ref-title">
                         <Database size={14} />
@@ -613,14 +685,14 @@ function App() {
                       {references.map((ref) => (
                         <article key={`${ref.source}-${ref.rank}`} className="lobe-reference-item">
                           <header>
-                            <strong>#{ref.rank}</strong>
+                            <strong>{ref.rank}</strong>
                             <span>{ref.source}</span>
                           </header>
                           <p>{ref.chunk_preview}</p>
                         </article>
                       ))}
                     </section>
-                  )}
+                  */}
                 </div>
               )}
             </div>
@@ -714,8 +786,12 @@ function App() {
                       <p>{doc.preview || "暂无预览"}</p>
                     </div>
                     <span>{doc.chunk_count}</span>
-                    <button className="lobe-btn lobe-btn-ghost danger" disabled={docBusy} onClick={() => void handleDeleteDocument(doc.filename)}>
-                      删除
+                    <button
+                      className="lobe-btn lobe-btn-ghost danger"
+                      disabled={deletingDocumentName !== null}
+                      onClick={() => void handleDeleteDocument(doc.filename)}
+                    >
+                      {deletingDocumentName === doc.filename ? "删除中" : "删除"}
                     </button>
                   </div>
                 ))}

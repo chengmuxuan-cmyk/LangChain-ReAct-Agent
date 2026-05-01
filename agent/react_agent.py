@@ -97,19 +97,20 @@ class ReactAgent:
         input_dict = {"messages": normalized_messages}
 
         # runtime context 用来传递“报告模式”“会话事实”等跨轮共享信息。
-        for chunk in self.agent.stream(
+        # messages 模式会按 LLM token 输出；values 模式只在节点完成后输出完整状态。
+        for message_chunk, _metadata in self.agent.stream(
             input_dict,
-            stream_mode="values",
+            stream_mode="messages",
             context={"report": False, "session_facts": session_facts},
         ):
-            latest_message = chunk["messages"][-1]
-            # 仅向前端输出最终答案，避免把工具调用中间态直接暴露到 UI。
-            if (
-                getattr(latest_message, "type", "") == "ai"
-                and not getattr(latest_message, "tool_calls", None)
-                and latest_message.content
-            ):
-                yield latest_message.content.strip() + "\n"
+            # 仅向前端输出自然语言 token，避免把工具调用参数等中间态暴露到 UI。
+            if getattr(message_chunk, "type", "") != "AIMessageChunk":
+                continue
+            if getattr(message_chunk, "tool_call_chunks", None) or getattr(message_chunk, "tool_calls", None):
+                continue
+            content = message_chunk.content
+            if isinstance(content, str) and content:
+                yield content
 
 
 

@@ -1,4 +1,4 @@
-﻿import type { AppSettings, DocumentInfo, SessionInfo, StreamChunk } from "./types";
+import type { AppSettings, ChatMessage, DocumentInfo, SessionInfo, SessionMessagesResponse, StreamChunk } from "./types";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   api_base_url: "http://127.0.0.1:8000",
@@ -13,6 +13,10 @@ export async function requestJson<T>(apiBaseUrl: string, path: string, init?: Re
     throw new Error(await response.text());
   }
   return (await response.json()) as T;
+}
+
+function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
 export async function getSettings(apiBaseUrl: string): Promise<AppSettings> {
@@ -33,8 +37,13 @@ export async function getSessions(apiBaseUrl: string): Promise<SessionInfo[]> {
   return requestJson<SessionInfo[]>(apiBaseUrl, "/chat/sessions");
 }
 
+export async function getSessionMessages(apiBaseUrl: string, sessionId: string): Promise<ChatMessage[]> {
+  const data = await requestJson<SessionMessagesResponse>(apiBaseUrl, `/chat/sessions/${encodeURIComponent(sessionId)}/messages`);
+  return data.messages || [];
+}
+
 export async function deleteSession(apiBaseUrl: string, sessionId: string): Promise<void> {
-  await requestJson(apiBaseUrl, `/chat/sessions/${sessionId}`, { method: "DELETE" });
+  await requestJson(apiBaseUrl, `/chat/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
 }
 
 export async function getDocuments(apiBaseUrl: string): Promise<DocumentInfo[]> {
@@ -102,6 +111,10 @@ export async function streamChat(params: {
           if (!line.startsWith("data: ")) continue;
           const payload = JSON.parse(line.slice(6)) as StreamChunk;
           onChunk(payload);
+
+          if (payload.type === "token") {
+            await yieldToBrowser();
+          }
 
           if (payload.type === "error") {
             throw new Error(payload.content || "流式返回错误");

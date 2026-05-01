@@ -17,6 +17,7 @@ export type SessionInfo = {
 export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
+  references?: ReferenceItem[];
 };
 
 export type ReferenceItem = {
@@ -38,4 +39,10 @@ export type DocumentInfo = {
   chunk_count: number;
   preview: string;
   updated_at: string;
+};
+
+export type SessionMessagesResponse = {
+  success: boolean;
+  session_id: string;
+  messages: ChatMessage[];
 };

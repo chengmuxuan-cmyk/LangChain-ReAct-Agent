@@ -4,9 +4,9 @@ from typing import AsyncGenerator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from api.schemas import ChatRequest, ChatResponse, SessionClearResponse, SessionInfo, StreamChunk
+from api.schemas import ChatRequest, ChatResponse, SessionClearResponse, SessionInfo, SessionMessagesResponse, StreamChunk
 from api.services.chat_service import chat_service
-from api.services.session_store import append_exchange, clear_session, delete_session, list_sessions
+from api.services.session_store import append_exchange, clear_session, delete_session, list_sessions, load_messages
 
 
 router = APIRouter(prefix="/chat", tags=["chat"], responses={404: {"description": "Not found"}})
@@ -38,7 +38,7 @@ async def generate_stream_response(request: ChatRequest) -> AsyncGenerator[str, 
             token_chunk = StreamChunk(type="token", content=delta, session_id=request.session_id)
             yield f"data: {token_chunk.model_dump_json()}\n\n"
 
-        append_exchange(request.session_id, request.message, "".join(answer_parts).strip())
+        append_exchange(request.session_id, request.message, "".join(answer_parts).strip(), context_metadata["references"])
         done_chunk = StreamChunk(type="done", content="", session_id=request.session_id)
         yield f"data: {done_chunk.model_dump_json()}\n\n"
     except Exception as exc:
@@ -83,6 +83,12 @@ async def chat_stream(request: ChatRequest):
 @router.get("/sessions", response_model=list[SessionInfo], summary="会话列表")
 async def sessions():
     return [SessionInfo(**item) for item in list_sessions()]
+
+
+@router.get("/sessions/{session_id}/messages", response_model=SessionMessagesResponse, summary="会话历史")
+async def session_messages(session_id: str):
+    messages = chat_service.hydrate_history_references(load_messages(session_id))
+    return SessionMessagesResponse(session_id=session_id, messages=messages)
 
 
 @router.delete("/sessions/{session_id}", response_model=SessionClearResponse, summary="删除会话")

@@ -65,6 +65,24 @@ textarea:focus {
   overflow: hidden;
 }
 
+.lobe-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  max-width: min(520px, calc(100vw - 36px));
+  border: 1px solid rgba(17, 167, 161, 0.26);
+  border-radius: 8px;
+  background: rgba(248, 253, 253, 0.96);
+  box-shadow: 0 18px 44px rgba(32, 76, 110, 0.18);
+  color: #18364a;
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .lobe-sidebar {
   border-right: 1px solid rgba(255, 255, 255, 0.54);
   background: linear-gradient(180deg, rgba(250, 253, 255, 0.86), rgba(235, 247, 250, 0.78));
@@ -516,6 +534,17 @@ textarea:focus {
   display: none;
 }
 
+.lobe-message-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: min(720px, 100%);
+}
+
+.lobe-message.user .lobe-message-body {
+  max-width: min(620px, 86%);
+}
+
 .lobe-bubble {
   max-width: min(720px, 100%);
   border-radius: 0;
@@ -536,7 +565,7 @@ textarea:focus {
 }
 
 .lobe-message.user .lobe-bubble {
-  max-width: min(620px, 86%);
+  max-width: 100%;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.78);
   color: #24384d;
@@ -546,8 +575,8 @@ textarea:focus {
 }
 
 .lobe-references {
-  width: min(100%, 780px);
-  margin: 18px auto 0;
+  width: 100%;
+  margin: 4px 0 0;
   border: 1px solid rgba(34, 121, 216, 0.18);
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.62);

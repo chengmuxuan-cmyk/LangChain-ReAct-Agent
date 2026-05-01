@@ -43,7 +43,22 @@ class ChatService:
 
     def stream_answer(self, message: str, session_id: str) -> Iterator[str]:
         history = load_messages(session_id)
-        yield from self.agent.execute_stream([*history, {"role": "user", "content": message}])
+        agent_history = [{"role": item["role"], "content": item["content"]} for item in history]
+        yield from self.agent.execute_stream([*agent_history, {"role": "user", "content": message}])
+
+    def hydrate_history_references(self, messages: list[dict]) -> list[dict]:
+        hydrated = []
+        last_user_message = ""
+
+        for message in messages:
+            current = dict(message)
+            if current.get("role") == "user":
+                last_user_message = str(current.get("content", ""))
+            elif current.get("role") == "assistant" and last_user_message and not current.get("references"):
+                current["references"] = self.build_context_metadata(last_user_message)["references"]
+            hydrated.append(current)
+
+        return hydrated
 
     @staticmethod
     def _merge_answer_chunks(chunks: Iterator[str]) -> str:
@@ -62,8 +77,8 @@ class ChatService:
     def query(self, message: str, session_id: str) -> dict:
         started = time.time()
         answer = self._merge_answer_chunks(self.stream_answer(message, session_id))
-        append_exchange(session_id, message, answer)
         metadata = self.build_context_metadata(message)
+        append_exchange(session_id, message, answer, metadata["references"])
         return {
             "answer": answer,
             "references": metadata["references"],

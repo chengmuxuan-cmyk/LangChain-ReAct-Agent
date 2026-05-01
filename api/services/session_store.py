@@ -31,11 +31,17 @@ def load_messages(session_id: str) -> list[dict]:
         return []
     if not isinstance(data, list):
         return []
-    return [
-        {"role": item.get("role"), "content": item.get("content")}
-        for item in data
-        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content")
-    ]
+    messages = []
+    for item in data:
+        if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"} or not item.get("content"):
+            continue
+
+        message = {"role": item.get("role"), "content": item.get("content")}
+        references = item.get("references")
+        if isinstance(references, list):
+            message["references"] = references
+        messages.append(message)
+    return messages
 
 
 def save_messages(session_id: str, messages: list[dict]) -> None:
@@ -44,10 +50,13 @@ def save_messages(session_id: str, messages: list[dict]) -> None:
         json.dump(messages, file, ensure_ascii=False, indent=2)
 
 
-def append_exchange(session_id: str, user_message: str, assistant_message: str) -> None:
+def append_exchange(session_id: str, user_message: str, assistant_message: str, references: list[dict] | None = None) -> None:
     messages = load_messages(session_id)
     messages.append({"role": "user", "content": user_message})
-    messages.append({"role": "assistant", "content": assistant_message})
+    assistant_entry = {"role": "assistant", "content": assistant_message}
+    if references:
+        assistant_entry["references"] = references
+    messages.append(assistant_entry)
     save_messages(session_id, messages)
 
 

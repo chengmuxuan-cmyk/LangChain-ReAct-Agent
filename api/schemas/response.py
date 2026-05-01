@@ -45,6 +45,18 @@ class SessionInfo(BaseModel):
     updated_at: str
 
 
+class ChatHistoryMessage(BaseModel):
+    role: str
+    content: str
+    references: list[ReferenceItem] = Field(default_factory=list)
+
+
+class SessionMessagesResponse(BaseModel):
+    success: bool = True
+    session_id: str
+    messages: list[ChatHistoryMessage] = Field(default_factory=list)
+
+
 class SessionClearResponse(BaseModel):
     success: bool = True
     message: str

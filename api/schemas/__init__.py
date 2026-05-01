@@ -3,6 +3,7 @@ from .request import AppSettingsUpdateRequest, ChatRequest, DocumentUploadReques
 from .response import (
     AppSettingsResponse,
     ChatResponse,
+    ChatHistoryMessage,
     DocumentInfo,
     DocumentListResponse,
     DocumentUploadResponse,
@@ -10,6 +11,7 @@ from .response import (
     HealthResponse,
     SessionClearResponse,
     SessionInfo,
+    SessionMessagesResponse,
     StreamChunk,
 )
 
@@ -18,11 +20,13 @@ __all__ = [
     "AppSettingsResponse",
     "ChatRequest",
     "ChatResponse",
+    "ChatHistoryMessage",
     "DocumentInfo",
     "DocumentListResponse",
     "DocumentUploadRequest",
     "DocumentUploadResponse",
     "SessionInfo",
+    "SessionMessagesResponse",
     "SessionClearResponse",
     "StreamChunk",
     "HealthResponse",
