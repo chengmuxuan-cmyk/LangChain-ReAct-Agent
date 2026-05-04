@@ -2,7 +2,7 @@
 文档上传工具
 用于将文档上传到 RAG 知识库
 """
-from rag_bak.document_processor import DocumentProcessor
+from demo.rag_bak.document_processor import DocumentProcessor
 
 
 def main():

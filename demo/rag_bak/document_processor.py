@@ -17,9 +17,9 @@ import hashlib
 import os
 from collections import defaultdict
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from rag import settings
-from rag.embeddings_service import create_embeddings_model
-from rag.vector_store_service import create_vector_store
+from demo.rag_bak import settings
+from demo.rag_bak.embeddings_service import create_embeddings_model
+from demo.rag_bak.vector_store_service import create_vector_store
 
 
 def calculate_md5(text: str) -> str:

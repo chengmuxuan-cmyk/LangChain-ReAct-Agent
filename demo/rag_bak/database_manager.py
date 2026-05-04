@@ -13,7 +13,7 @@
 """
 import os
 import shutil
-from rag_bak import settings
+from demo.rag_bak import settings
 
 
 def reset_vector_database():

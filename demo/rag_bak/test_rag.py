@@ -2,7 +2,7 @@
 RAG 功能测试脚本
 用于测试 RAG 检索和问答功能
 """
-from rag_bak.rag_chain import RAGChainBuilder
+from demo.rag_bak.rag_chain import RAGChainBuilder
 
 
 def main():

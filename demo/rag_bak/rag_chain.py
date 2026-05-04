@@ -16,11 +16,11 @@ import time
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables.history import RunnableWithMessageHistory
-from rag_bak import settings
-from rag_bak.chat_model_service import create_chat_model
-from rag_bak.embeddings_service import create_embeddings_model
-from rag_bak.message_history import get_session_history
-from rag_bak.vector_store_service import VectorStoreService
+from demo.rag_bak import settings
+from demo.rag_bak.chat_model_service import create_chat_model
+from demo.rag_bak.embeddings_service import create_embeddings_model
+from demo.rag_bak.message_history import get_session_history
+from demo.rag_bak.vector_store_service import VectorStoreService
 
 
 class RAGChainBuilder:

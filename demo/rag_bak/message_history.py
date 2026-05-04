@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Sequence
 from langchain_core.chat_history import BaseChatMessageHistory
 from langchain_core.messages import BaseMessage, message_to_dict, messages_from_dict
-from rag_bak import settings
+from demo.rag_bak import settings
 
 
 class FileChatMessageHistory(BaseChatMessageHistory):

@@ -3,7 +3,7 @@ Application settings persistence used by the frontend settings page.
 """
 import json
 import os
-from rag_bak import settings
+from demo.rag_bak import settings
 
 
 DEFAULT_APP_SETTINGS = {

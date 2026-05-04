@@ -16,7 +16,7 @@
 """
 import os
 from langchain_chroma import Chroma
-from rag_bak import settings
+from demo.rag_bak import settings
 
 
 def create_vector_store(embedding_function):
